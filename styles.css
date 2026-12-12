@@ -690,6 +690,11 @@ body.tone-colors-on .masked-pinyin .char-pinyin,
   border-radius: 999px;
 }
 
+.listen-btn.is-playing {
+  background: var(--jade);
+  box-shadow: 0 0 0 4px var(--jade-soft);
+}
+
 .nav-btn {
   padding: 11px 22px;
   border-radius: 999px;

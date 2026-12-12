@@ -32,9 +32,11 @@
     // TTS state
     voices: [],
     selectedVoiceURI: "",
+    audioEngine: "auto", // "auto" | "cloud" | "browser"
     rate: 0.75,
     isSequencePlaying: false,
     sequenceCancelToken: 0,
+    speechFailedOnce: false,
     // Flashcards state
     fcActive: false,
     fcList: [],
@@ -69,7 +71,9 @@
     levelFilter: $("levelFilter"),
     topicFilter: $("topicFilter"),
     globalSpeed: $("globalSpeed"),
+    audioEngineSelect: $("audioEngineSelect"),
     voiceSelect: $("voiceSelect"),
+    ttsAudio: $("ttsAudio"),
     togglePinyin: $("togglePinyin"),
     toggleGloss: $("toggleGloss"),
     toggleTones: $("toggleTones"),
@@ -167,6 +171,7 @@
         if (typeof prefs.rate === "number") state.rate = prefs.rate;
         if (typeof prefs.showTones === "boolean") state.showTones = prefs.showTones;
         if (typeof prefs.selectedVoiceURI === "string") state.selectedVoiceURI = prefs.selectedVoiceURI;
+        if (typeof prefs.audioEngine === "string") state.audioEngine = prefs.audioEngine;
       }
     } catch (e) {
       console.warn("Could not read localStorage:", e);
@@ -189,7 +194,8 @@
         JSON.stringify({
           rate: state.rate,
           showTones: state.showTones,
-          selectedVoiceURI: state.selectedVoiceURI
+          selectedVoiceURI: state.selectedVoiceURI,
+          audioEngine: state.audioEngine
         })
       );
     } catch (e) {
@@ -208,14 +214,50 @@
     }, 2400);
   }
 
-  // -------------------- Live Text-to-Speech Engine --------------------
-  const speechSupported = "speechSynthesis" in window;
+  // -------------------- Live Text-to-Speech Engine (Mobile + Desktop) --------------------
+  const speechSupported =
+    typeof window !== "undefined" &&
+    "speechSynthesis" in window &&
+    typeof window.SpeechSynthesisUtterance === "function";
+
+  const isMobileDevice =
+    /iPhone|iPad|iPod|Android|Mobile|Silk/i.test(navigator.userAgent || "") ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+  let sharedAudioCtx = null;
+  let activePlayToken = 0;
+
+  function unlockAudioContext() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) {
+        if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
+        if (sharedAudioCtx.state === "suspended") sharedAudioCtx.resume();
+      }
+    } catch (e) {
+      // ignore unlock errors
+    }
+  }
+
+  function setListenButtonPlaying(playing) {
+    if (!els.playSentenceBtn) return;
+    els.playSentenceBtn.classList.toggle("is-playing", playing);
+    els.playSentenceBtn.innerHTML = playing
+      ? '<span aria-hidden="true">🔊</span><span>Playing...</span>'
+      : '<span aria-hidden="true">🔊</span><span>Listen</span>';
+  }
+
+  function buildCloudTtsUrls(text) {
+    const clean = text.trim();
+    const encoded = encodeURIComponent(clean);
+    return [
+      `https://dict.youdao.com/dictvoice?le=zh&audio=${encoded}`,
+      `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=zh-CN&q=${encoded}`
+    ];
+  }
 
   function loadVoices() {
-    if (!speechSupported) {
-      els.ttsWarning.classList.remove("hidden");
-      return;
-    }
+    if (!speechSupported) return;
 
     const allVoices = window.speechSynthesis.getVoices() || [];
     const zhVoices = allVoices.filter((v) => /^zh([-_]|$)/i.test(v.lang));
@@ -257,14 +299,39 @@
     }
   }
 
-  function stopSpeech() {
-    state.sequenceCancelToken++;
-    state.isSequencePlaying = false;
-    if (speechSupported) {
-      window.speechSynthesis.cancel();
+  function stopAudioElement() {
+    if (!els.ttsAudio) return;
+    try {
+      els.ttsAudio.onended = null;
+      els.ttsAudio.onerror = null;
+      els.ttsAudio.onplaying = null;
+      els.ttsAudio.pause();
+      els.ttsAudio.currentTime = 0;
+    } catch (e) {
+      // ignore
     }
-    els.stopSpeechBtn.classList.add("hidden");
-    clearSpeakingHighlights();
+  }
+
+  function stopSpeech(opts = {}) {
+    activePlayToken++;
+    if (!opts.keepSequence) {
+      state.sequenceCancelToken++;
+      state.isSequencePlaying = false;
+    }
+    stopAudioElement();
+    if (speechSupported && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch (e) {
+        // ignore
+      }
+    }
+    window.__hanziActiveUtterance = null;
+    if (!opts.keepUi) {
+      els.stopSpeechBtn.classList.add("hidden");
+      setListenButtonPlaying(false);
+      clearSpeakingHighlights();
+    }
   }
 
   function clearSpeakingHighlights() {
@@ -272,17 +339,125 @@
     document.querySelectorAll(".saved-char-card.speaking-card").forEach((el) => el.classList.remove("speaking-card"));
   }
 
-  function speakText(text, options = {}) {
-    if (!speechSupported || !text) return;
-    if (!options.keepSequence) {
-      state.sequenceCancelToken++;
-      state.isSequencePlaying = false;
+  function shouldUseCloudAudio() {
+    if (state.audioEngine === "cloud") return true;
+    if (state.audioEngine === "browser") return false;
+    // Auto mode: prefer HTML5 MP3 audio on mobile devices (works on iOS Safari, Chrome iOS,
+    // in-app browsers, and bypasses iPhone mute switch & missing local Chinese TTS voices),
+    // or whenever Web Speech is unavailable / has no Mandarin voice / previously failed.
+    if (isMobileDevice || !speechSupported || state.speechFailedOnce) return true;
+    if (state.voices.length === 0) return true;
+    return false;
+  }
+
+  function speakViaCloudAudio(text, options, token, fallbackToBrowser) {
+    const audio = els.ttsAudio;
+    if (!audio) {
+      if (fallbackToBrowser) {
+        speakViaBrowserSpeech(text, options, token, false);
+      } else if (options.onEnd) {
+        options.onEnd();
+      }
+      return;
     }
-    window.speechSynthesis.cancel();
+
+    const urls = buildCloudTtsUrls(text);
+    const rate = Math.min(2.0, Math.max(0.5, options.rate || state.rate));
+    let urlIdx = 0;
+
+    function finish() {
+      if (token !== activePlayToken) return;
+      if (options.onEnd) options.onEnd();
+    }
+
+    function tryNextUrl() {
+      if (token !== activePlayToken) return;
+      if (urlIdx >= urls.length) {
+        if (fallbackToBrowser && speechSupported) {
+          speakViaBrowserSpeech(text, options, token, false);
+        } else {
+          showToast("Audio unavailable — check connection or switch Audio Engine in Options");
+          finish();
+        }
+        return;
+      }
+
+      const url = urls[urlIdx++];
+      audio.onended = finish;
+      audio.onerror = () => {
+        if (token !== activePlayToken) return;
+        tryNextUrl();
+      };
+      audio.onplaying = () => {
+        if (token !== activePlayToken) return;
+        try {
+          audio.playbackRate = rate;
+        } catch (e) {
+          // ignore
+        }
+        if (options.onStart) options.onStart();
+      };
+
+      audio.src = url;
+      // Set playbackRate after setting src (iOS resets playbackRate on src change)
+      audio.defaultPlaybackRate = rate;
+      audio.playbackRate = rate;
+
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.then === "function") {
+        playPromise
+          .then(() => {
+            if (token === activePlayToken) {
+              audio.playbackRate = rate;
+            }
+          })
+          .catch(() => {
+            if (token !== activePlayToken) return;
+            tryNextUrl();
+          });
+      }
+    }
+
+    tryNextUrl();
+  }
+
+  function speakViaBrowserSpeech(text, options, token, fallbackToCloud) {
+    if (!speechSupported) {
+      if (fallbackToCloud) {
+        speakViaCloudAudio(text, options, token, false);
+      } else if (options.onEnd) {
+        options.onEnd();
+      }
+      return;
+    }
+
+    unlockAudioContext();
+    if (state.voices.length === 0) {
+      loadVoices();
+    }
+
+    const synth = window.speechSynthesis;
+    const hadActiveSpeech = synth.speaking || synth.pending;
+
+    if (synth.paused) {
+      try {
+        synth.resume();
+      } catch (e) {
+        // ignore
+      }
+    }
+
+    if (hadActiveSpeech) {
+      try {
+        synth.cancel();
+      } catch (e) {
+        // ignore
+      }
+    }
 
     const utter = new SpeechSynthesisUtterance(text);
     utter.lang = "zh-CN";
-    utter.rate = options.rate || state.rate;
+    utter.rate = Math.min(2.0, Math.max(0.5, options.rate || state.rate));
     utter.pitch = 1.0;
 
     if (state.voices.length > 0) {
@@ -290,20 +465,103 @@
         state.voices.find((v) => v.voiceURI === state.selectedVoiceURI) || state.voices[0];
       if (chosen) {
         utter.voice = chosen;
-        utter.lang = chosen.lang;
+        utter.lang = (chosen.lang || "zh-CN").replace("_", "-");
       }
     }
 
-    if (options.onStart) utter.onstart = options.onStart;
-    if (options.onBoundary) utter.onboundary = options.onBoundary;
-    utter.onend = () => {
-      if (options.onEnd) options.onEnd();
+    // Keep global reference to avoid mobile WebKit/Chrome GC mid-speech
+    window.__hanziActiveUtterance = utter;
+
+    let started = false;
+    let settled = false;
+    let watchdog = null;
+
+    function done() {
+      if (settled) return;
+      settled = true;
+      clearTimeout(watchdog);
+      if (window.__hanziActiveUtterance === utter) {
+        window.__hanziActiveUtterance = null;
+      }
+      if (token === activePlayToken && options.onEnd) {
+        options.onEnd();
+      }
+    }
+
+    function triggerFallback() {
+      if (settled || token !== activePlayToken) return;
+      settled = true;
+      clearTimeout(watchdog);
+      state.speechFailedOnce = true;
+      try {
+        synth.cancel();
+      } catch (e) {
+        // ignore
+      }
+      if (fallbackToCloud) {
+        speakViaCloudAudio(text, options, token, false);
+      } else {
+        done();
+      }
+    }
+
+    utter.onstart = () => {
+      started = true;
+      clearTimeout(watchdog);
+      if (token === activePlayToken && options.onStart) options.onStart();
     };
-    utter.onerror = () => {
-      if (options.onEnd) options.onEnd();
+    if (options.onBoundary) utter.onboundary = options.onBoundary;
+    utter.onend = done;
+    utter.onerror = (evt) => {
+      const errType = evt && evt.error;
+      if (errType === "canceled" || errType === "interrupted") {
+        done();
+        return;
+      }
+      if (!started && fallbackToCloud) {
+        triggerFallback();
+      } else {
+        done();
+      }
     };
 
-    window.speechSynthesis.speak(utter);
+    const doSpeak = () => {
+      if (token !== activePlayToken || settled) return;
+      try {
+        if (synth.paused) synth.resume();
+        synth.speak(utter);
+        // If browser speech silently stalls on mobile without starting, fall back to cloud audio
+        if (fallbackToCloud) {
+          watchdog = setTimeout(() => {
+            if (!started && !settled && token === activePlayToken) {
+              triggerFallback();
+            }
+          }, 900);
+        }
+      } catch (e) {
+        triggerFallback();
+      }
+    };
+
+    // Only delay slightly if we had to cancel an in-flight utterance (prevents iOS race)
+    if (hadActiveSpeech) {
+      setTimeout(doSpeak, 60);
+    } else {
+      doSpeak();
+    }
+  }
+
+  function speakText(text, options = {}) {
+    if (!text) return;
+    stopSpeech({ keepSequence: Boolean(options.keepSequence), keepUi: Boolean(options.keepUi) });
+    const token = activePlayToken;
+
+    const useCloud = shouldUseCloudAudio();
+    if (useCloud) {
+      speakViaCloudAudio(text, options, token, state.audioEngine !== "cloud");
+    } else {
+      speakViaBrowserSpeech(text, options, token, state.audioEngine !== "browser");
+    }
   }
 
   function getSentenceText(sentence) {
@@ -315,7 +573,6 @@
   function playCurrentSentence() {
     const sentence = getCurrentSentence();
     if (!sentence) return;
-    stopSpeech();
 
     const fullText = getSentenceText(sentence);
     const wordOffsets = [];
@@ -327,9 +584,11 @@
     });
 
     els.stopSpeechBtn.classList.remove("hidden");
+    setListenButtonPlaying(true);
 
     speakText(fullText, {
       rate: state.rate,
+      keepUi: true,
       onBoundary: (evt) => {
         if (typeof evt.charIndex !== "number") return;
         const match = wordOffsets.find(
@@ -343,6 +602,7 @@
       },
       onEnd: () => {
         clearSpeakingHighlights();
+        setListenButtonPlaying(false);
         els.stopSpeechBtn.classList.add("hidden");
       }
     });
@@ -382,6 +642,7 @@
       speakText(text, {
         rate: slowerRate,
         keepSequence: true,
+        keepUi: true,
         onEnd: () => {
           if (token !== state.sequenceCancelToken) return;
           setTimeout(speakNext, 260);
@@ -490,7 +751,11 @@
     if (mode === "listening") {
       els.listeningBanner.classList.remove("hidden");
       resetListeningMasks();
-      setTimeout(() => playCurrentSentence(), 150);
+      renderSentenceStage();
+      renderTranslationBox();
+      // Play synchronously inside user tap so mobile Safari/Chrome permits audio
+      playCurrentSentence();
+      return;
     } else {
       els.listeningBanner.classList.add("hidden");
       state.revealChars = true;
@@ -1065,6 +1330,13 @@
       state.rate = parseFloat(els.globalSpeed.value) || 0.75;
       savePrefs();
     });
+    if (els.audioEngineSelect) {
+      els.audioEngineSelect.addEventListener("change", () => {
+        state.audioEngine = els.audioEngineSelect.value;
+        state.speechFailedOnce = false;
+        savePrefs();
+      });
+    }
     els.voiceSelect.addEventListener("change", () => {
       state.selectedVoiceURI = els.voiceSelect.value;
       savePrefs();
@@ -1277,6 +1549,7 @@
     document.body.classList.toggle("tone-colors-on", state.showTones);
     els.toggleTones.checked = state.showTones;
     els.globalSpeed.value = String(state.rate);
+    if (els.audioEngineSelect) els.audioEngineSelect.value = state.audioEngine;
 
     populateTopics();
     bindEvents();

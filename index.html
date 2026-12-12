@@ -92,6 +92,14 @@
                   </select>
                 </label>
                 <label class="option-field">
+                  <span>Audio Engine</span>
+                  <select id="audioEngineSelect" class="filter-select" aria-label="Audio engine">
+                    <option value="auto" selected>Auto (Best for device)</option>
+                    <option value="cloud">Natural Audio (MP3)</option>
+                    <option value="browser">Device Speech (Offline)</option>
+                  </select>
+                </label>
+                <label class="option-field">
                   <span>Voice</span>
                   <select id="voiceSelect" class="filter-select voice-select" aria-label="Chinese voice">
                     <option value="">Auto Mandarin (zh-CN)</option>
@@ -358,6 +366,9 @@
       </form>
     </div>
   </div>
+
+  <!-- Persistent HTML5 Audio element for mobile-reliable Mandarin TTS -->
+  <audio id="ttsAudio" playsinline preload="none" referrerpolicy="no-referrer"></audio>
 
   <!-- Toast Notification -->
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
