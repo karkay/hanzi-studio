@@ -12,214 +12,177 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- Top Header -->
+    <!-- Clean Minimal Topbar -->
     <header class="topbar">
       <div class="topbar-inner">
         <div class="brand">
           <div class="brand-seal" aria-hidden="true">汉</div>
           <div class="brand-text">
             <h1>Hanzi Studio</h1>
-            <span class="brand-sub">汉字工坊 · Reading &amp; Listening</span>
           </div>
         </div>
 
         <nav class="nav-tabs" role="tablist" aria-label="Main navigation">
           <button class="nav-tab active" data-tab="practice" role="tab" aria-selected="true">
-            <span class="tab-icon" aria-hidden="true">📖</span>
             <span>Practice</span>
           </button>
           <button class="nav-tab" data-tab="progress" role="tab" aria-selected="false">
-            <span class="tab-icon" aria-hidden="true">⭐</span>
             <span>My Characters</span>
             <span class="badge-count" id="navLearnedCount">0</span>
           </button>
           <button class="nav-tab" data-tab="tts" role="tab" aria-selected="false">
-            <span class="tab-icon" aria-hidden="true">🎙️</span>
             <span>Live TTS</span>
           </button>
         </nav>
-
-        <div class="topbar-voice-controls">
-          <label class="speed-pill" title="Speech speed">
-            <span class="speed-label">Speed</span>
-            <select id="globalSpeed" aria-label="Speech speed">
-              <option value="0.55">0.55× Slow</option>
-              <option value="0.75" selected>0.75× Study</option>
-              <option value="0.95">0.95× Normal</option>
-              <option value="1.15">1.15× Fast</option>
-            </select>
-          </label>
-          <select id="voiceSelect" class="voice-select" aria-label="Chinese voice" title="Select Mandarin Chinese TTS voice">
-            <option value="">Auto Mandarin (zh-CN)</option>
-          </select>
-        </div>
       </div>
     </header>
 
     <!-- Speech warning banner (hidden unless speechSynthesis unavailable) -->
     <div id="ttsWarning" class="tts-warning hidden" role="status">
-      Your browser does not have a Mandarin Chinese text-to-speech voice loaded yet. Playback will use the default system speech engine.
+      Your browser does not support Web Speech synthesis. Please try Chrome, Safari, or Edge for live Chinese audio.
     </div>
 
     <!-- MAIN CONTENT -->
     <main class="main-content">
 
-      <!-- ================= TAB 1: PRACTICE (READING & LISTENING) ================= -->
+      <!-- ================= TAB 1: SIMPLE PRACTICE HOME ================= -->
       <section id="tab-practice" class="tab-panel active" role="tabpanel">
-        <!-- Mode & Filter Bar -->
-        <div class="practice-toolbar">
-          <div class="mode-switch" role="group" aria-label="Practice mode">
-            <button id="modeReadingBtn" class="mode-btn active" data-mode="reading">
-              Reading Mode
-            </button>
-            <button id="modeListeningBtn" class="mode-btn" data-mode="listening">
-              Listening Mode
-            </button>
-          </div>
+        <div class="practice-focus-wrap">
+          <article class="study-card" id="studyCard">
+            <!-- Quiet top row inside card -->
+            <div class="card-top-row">
+              <div class="card-top-left">
+                <span class="counter-pill" id="sentenceCounter">1 / 25</span>
+                <div class="mode-switch" role="group" aria-label="Practice mode">
+                  <button id="modeReadingBtn" class="mode-btn active" data-mode="reading">Reading</button>
+                  <button id="modeListeningBtn" class="mode-btn" data-mode="listening">Listening</button>
+                </div>
+              </div>
 
-          <div class="filter-group">
-            <select id="levelFilter" class="filter-select" aria-label="Filter by HSK level">
-              <option value="all">All Levels</option>
-              <option value="HSK 1">HSK 1 · Beginner</option>
-              <option value="HSK 2">HSK 2 · Elementary</option>
-              <option value="HSK 3">HSK 3 · Intermediate</option>
-            </select>
-            <select id="topicFilter" class="filter-select" aria-label="Filter by topic">
-              <option value="all">All Topics</option>
-            </select>
-          </div>
-
-          <div class="display-toggles">
-            <label class="toggle-chip">
-              <input type="checkbox" id="togglePinyin" checked />
-              <span>Pinyin</span>
-            </label>
-            <label class="toggle-chip">
-              <input type="checkbox" id="toggleGloss" checked />
-              <span>Word-for-Word</span>
-            </label>
-            <label class="toggle-chip">
-              <input type="checkbox" id="toggleTones" checked />
-              <span>Tone Colors</span>
-            </label>
-          </div>
-        </div>
-
-        <!-- Practice Progress Strip -->
-        <div class="lesson-progress-strip">
-          <div class="lesson-meta">
-            <span class="level-tag" id="sentenceLevel">HSK 1</span>
-            <span class="topic-tag" id="sentenceTopic">Greetings</span>
-            <span class="counter-tag" id="sentenceCounter">Sentence 1 of 36</span>
-          </div>
-          <div class="progress-bar-wrap" aria-label="Curriculum progress">
-            <div class="progress-bar-fill" id="overallProgressFill" style="width: 0%"></div>
-          </div>
-          <span class="progress-summary-text" id="overallProgressText">0 / 0 chars learned</span>
-        </div>
-
-        <!-- Primary Study Card -->
-        <article class="study-card" id="studyCard">
-          <!-- Listening Prompt Banner (only in Listening Mode) -->
-          <div id="listeningBanner" class="listening-banner hidden">
-            <div class="listening-prompt-copy">
-              <span class="listening-badge">🎧 Listening Challenge</span>
-              <p>Listen carefully to the Chinese sentence first, then reveal characters, pinyin, and meanings step by step—or test your comprehension below.</p>
-            </div>
-            <div class="listening-reveal-controls">
-              <button class="btn btn-outline btn-sm" id="revealCharsBtn">Show Characters</button>
-              <button class="btn btn-outline btn-sm" id="revealPinyinBtn">Show Pinyin</button>
-              <button class="btn btn-outline btn-sm" id="revealGlossBtn">Show Word-for-Word</button>
-              <button class="btn btn-outline btn-sm" id="revealAllBtn">Reveal All</button>
-            </div>
-          </div>
-
-          <!-- Audio Controls Row -->
-          <div class="audio-bar">
-            <button id="playSentenceBtn" class="btn btn-primary">
-              <span class="btn-icon" aria-hidden="true">▶</span>
-              <span>Listen Full Sentence</span>
-            </button>
-            <button id="playWordByWordBtn" class="btn btn-secondary">
-              <span class="btn-icon" aria-hidden="true">🐢</span>
-              <span>Word by Word</span>
-            </button>
-            <button id="stopSpeechBtn" class="btn btn-ghost hidden">
-              <span class="btn-icon" aria-hidden="true">⏹</span>
-              <span>Stop</span>
-            </button>
-            <div class="audio-hint">Click any character to hear it &amp; save progress</div>
-          </div>
-
-          <!-- Interlinear Sentence Display: Characters -> Pinyin directly underneath each char -> Word-for-word gloss -->
-          <div class="sentence-stage" id="sentenceStage" aria-live="polite">
-            <!-- Dynamically rendered word blocks -->
-          </div>
-
-          <!-- Natural English Translation & Grammar Note -->
-          <div class="translation-box" id="translationBox">
-            <div class="translation-header">
-              <span class="translation-label">Natural English Translation</span>
-              <button class="btn-link" id="toggleTranslationBtn">Hide</button>
-            </div>
-            <p class="translation-text" id="naturalTranslation"></p>
-            <p class="grammar-note" id="grammarNote"></p>
-          </div>
-
-          <!-- Listening Comprehension Quick Check (Listening Mode) -->
-          <div id="listeningQuizBox" class="listening-quiz hidden">
-            <div class="quiz-header">
-              <span>Quick Listening Check: What does this sentence mean?</span>
-              <span class="quiz-feedback" id="quizFeedback"></span>
-            </div>
-            <div class="quiz-options" id="quizOptions"></div>
-          </div>
-
-          <!-- Card Footer Actions -->
-          <div class="card-footer">
-            <div class="nav-buttons">
-              <button id="prevSentenceBtn" class="btn btn-outline">← Previous</button>
-              <button id="randomSentenceBtn" class="btn btn-ghost" title="Jump to a random sentence">Shuffle</button>
-              <button id="nextSentenceBtn" class="btn btn-outline">Next →</button>
-            </div>
-            <div class="save-actions">
-              <button id="markAllLearnedBtn" class="btn btn-jade">
-                <span>✓ Mark All Characters Learned</span>
+              <button id="toggleOptionsBtn" class="icon-pill-btn" type="button" aria-expanded="false" aria-controls="optionsDrawer">
+                <span>⚙ Options</span>
               </button>
             </div>
-          </div>
-        </article>
 
-        <!-- Character Inspector Panel (appears when clicking a character or defaults to first char) -->
-        <section class="inspector-card" id="charInspector" aria-label="Character details">
-          <div class="inspector-left">
-            <div class="inspector-hanzi-wrap">
-              <div class="inspector-hanzi" id="inspChar">你</div>
-              <div class="inspector-pinyin" id="inspPinyin">nǐ</div>
+            <!-- Collapsible Options Drawer (hidden by default to keep home clean) -->
+            <div id="optionsDrawer" class="options-drawer hidden">
+              <div class="options-row">
+                <label class="option-field">
+                  <span>Level</span>
+                  <select id="levelFilter" class="filter-select" aria-label="Filter by HSK level">
+                    <option value="all">All Levels</option>
+                    <option value="HSK 1">HSK 1</option>
+                    <option value="HSK 2">HSK 2</option>
+                    <option value="HSK 3">HSK 3</option>
+                  </select>
+                </label>
+                <label class="option-field">
+                  <span>Topic</span>
+                  <select id="topicFilter" class="filter-select" aria-label="Filter by topic">
+                    <option value="all">All Topics</option>
+                  </select>
+                </label>
+                <label class="option-field">
+                  <span>Speed</span>
+                  <select id="globalSpeed" class="filter-select" aria-label="Speech speed">
+                    <option value="0.55">0.55× Slow</option>
+                    <option value="0.75" selected>0.75× Study</option>
+                    <option value="0.95">0.95× Normal</option>
+                    <option value="1.15">1.15× Fast</option>
+                  </select>
+                </label>
+                <label class="option-field">
+                  <span>Voice</span>
+                  <select id="voiceSelect" class="filter-select voice-select" aria-label="Chinese voice">
+                    <option value="">Auto Mandarin (zh-CN)</option>
+                  </select>
+                </label>
+              </div>
+              <div class="options-toggles">
+                <label class="toggle-chip">
+                  <input type="checkbox" id="togglePinyin" checked />
+                  <span>Pinyin</span>
+                </label>
+                <label class="toggle-chip">
+                  <input type="checkbox" id="toggleGloss" checked />
+                  <span>Word-for-Word</span>
+                </label>
+                <label class="toggle-chip">
+                  <input type="checkbox" id="toggleTones" checked />
+                  <span>Tone Colors</span>
+                </label>
+                <button id="playWordByWordBtn" class="btn btn-outline btn-sm" type="button">🐢 Word-by-Word Audio</button>
+              </div>
+            </div>
+
+            <!-- Listening Reveal Controls (only shown in Listening Mode) -->
+            <div id="listeningBanner" class="listening-strip hidden">
+              <span class="listening-prompt-text">🎧 Listen first, then reveal when ready:</span>
+              <div class="listening-reveal-controls">
+                <button class="btn btn-outline btn-sm" id="revealCharsBtn" type="button">Characters</button>
+                <button class="btn btn-outline btn-sm" id="revealPinyinBtn" type="button">Pinyin</button>
+                <button class="btn btn-outline btn-sm" id="revealAllBtn" type="button">Reveal All</button>
+              </div>
+            </div>
+
+            <!-- Centerpiece: Sentence with Pinyin directly underneath each char & Word-for-Word gloss -->
+            <div class="sentence-stage" id="sentenceStage" aria-live="polite">
+              <!-- Dynamically rendered word blocks -->
+            </div>
+
+            <!-- Natural English Translation -->
+            <div class="translation-inline" id="translationBox">
+              <p class="translation-text" id="naturalTranslation"></p>
+            </div>
+
+            <!-- Primary Simple Action Bar: Listen + Prev / Next -->
+            <div class="primary-controls">
+              <button id="prevSentenceBtn" class="btn btn-outline nav-btn" type="button" aria-label="Previous sentence">
+                ← Prev
+              </button>
+
+              <button id="playSentenceBtn" class="btn btn-primary listen-btn" type="button">
+                <span aria-hidden="true">🔊</span>
+                <span>Listen</span>
+              </button>
+
+              <button id="stopSpeechBtn" class="btn btn-outline hidden" type="button">
+                ⏹ Stop
+              </button>
+
+              <button id="nextSentenceBtn" class="btn btn-ink nav-btn" type="button" aria-label="Next sentence">
+                Next →
+              </button>
+            </div>
+
+            <!-- Quiet footer inside card for saving progress -->
+            <div class="card-sub-footer">
+              <span class="sub-hint">Tap any character to hear it or save it</span>
+              <button id="markAllLearnedBtn" class="btn-link" type="button">
+                + Save all characters in sentence
+              </button>
+            </div>
+          </article>
+
+          <!-- Compact Character Popover Bar (only appears when user clicks a character) -->
+          <div class="char-quickbar hidden" id="charQuickbar" role="region" aria-label="Selected character">
+            <div class="quickbar-main">
+              <div class="quickbar-hanzi-col">
+                <span class="quickbar-hanzi" id="inspChar">你</span>
+                <span class="quickbar-pinyin" id="inspPinyin">nǐ</span>
+              </div>
+              <div class="quickbar-info">
+                <div class="quickbar-meaning" id="inspMeaning">you</div>
+                <div class="quickbar-context" id="inspContext"></div>
+              </div>
+            </div>
+            <div class="quickbar-actions">
+              <button id="inspSpeakBtn" class="btn btn-outline btn-sm" type="button">🔊 Hear</button>
+              <button id="inspToggleLearnedBtn" class="btn btn-jade btn-sm" type="button">+ Save</button>
+              <button id="closeQuickbarBtn" class="btn btn-ghost btn-sm" type="button" aria-label="Close character details">✕</button>
             </div>
           </div>
-          <div class="inspector-middle">
-            <div class="inspector-meta-row">
-              <span class="tone-pill" id="inspTone">Tone 3 · Dipping</span>
-              <span class="status-pill" id="inspStatus">Not Saved Yet</span>
-            </div>
-            <div class="inspector-meaning" id="inspMeaning">you</div>
-            <div class="inspector-word-context" id="inspContext">In this sentence: 你好 (hello)</div>
-          </div>
-          <div class="inspector-actions">
-            <button id="inspSpeakBtn" class="btn btn-secondary">🔊 Pronounce</button>
-            <button id="inspToggleLearnedBtn" class="btn btn-primary">+ Save to Learned</button>
-          </div>
-        </section>
-
-        <!-- Sentence Drawer / Quick Selector -->
-        <section class="sentence-list-section">
-          <div class="section-header">
-            <h2>All Practice Sentences</h2>
-            <span class="section-sub">Click any sentence to jump directly to it</span>
-          </div>
-          <div class="sentence-grid" id="sentenceListGrid"></div>
-        </section>
+        </div>
       </section>
 
       <!-- ================= TAB 2: SAVED PROGRESS / MY CHARACTERS ================= -->
@@ -244,12 +207,12 @@
           <div class="stat-card stat-card-actions">
             <span class="stat-label">Revisit &amp; Backup</span>
             <div class="stat-btn-row">
-              <button id="startFlashcardsBtn" class="btn btn-primary btn-sm">🎴 Flashcard Review</button>
-              <button id="playAllSavedBtn" class="btn btn-secondary btn-sm">🔊 Audio Loop</button>
+              <button id="startFlashcardsBtn" class="btn btn-primary btn-sm" type="button">🎴 Flashcards</button>
+              <button id="playAllSavedBtn" class="btn btn-secondary btn-sm" type="button">🔊 Audio Loop</button>
             </div>
             <div class="stat-btn-row">
-              <button id="openAddCharModalBtn" class="btn btn-outline btn-sm">+ Add Custom</button>
-              <button id="exportProgressBtn" class="btn btn-ghost btn-sm">Export</button>
+              <button id="openAddCharModalBtn" class="btn btn-outline btn-sm" type="button">+ Add Custom</button>
+              <button id="exportProgressBtn" class="btn btn-ghost btn-sm" type="button">Export</button>
               <label class="btn btn-ghost btn-sm import-label">
                 Import
                 <input type="file" id="importProgressInput" accept="application/json" hidden />
@@ -258,19 +221,19 @@
           </div>
         </div>
 
-        <!-- Flashcard Revisit Modal/Inline Panel -->
+        <!-- Flashcard Revisit Panel -->
         <div id="flashcardPanel" class="flashcard-panel hidden">
           <div class="flashcard-header">
             <div class="flashcard-title-group">
               <h3>Revisit Saved Characters</h3>
-              <span id="flashcardCounter" class="counter-tag">1 / 1</span>
+              <span id="flashcardCounter" class="counter-pill">1 / 1</span>
             </div>
             <div class="flashcard-mode-toggle">
               <label class="toggle-chip">
                 <input type="checkbox" id="flashcardAudioFirst" />
-                <span>Listening First (Hide Char)</span>
+                <span>Listening First</span>
               </label>
-              <button id="closeFlashcardsBtn" class="btn btn-ghost btn-sm">✕ Close</button>
+              <button id="closeFlashcardsBtn" class="btn btn-ghost btn-sm" type="button">✕ Close</button>
             </div>
           </div>
           <div class="flashcard-body" id="flashcardBody">
@@ -280,11 +243,11 @@
             <div class="fc-examples hidden" id="fcExamples"></div>
           </div>
           <div class="flashcard-controls">
-            <button id="fcSpeakBtn" class="btn btn-secondary">🔊 Listen</button>
-            <button id="fcFlipBtn" class="btn btn-primary">Reveal Answer</button>
-            <button id="fcNeedsReviewBtn" class="btn btn-outline hidden">Keep Practicing</button>
-            <button id="fcMasteredBtn" class="btn btn-jade hidden">✓ Mark Mastered</button>
-            <button id="fcNextBtn" class="btn btn-outline">Next →</button>
+            <button id="fcSpeakBtn" class="btn btn-secondary" type="button">🔊 Listen</button>
+            <button id="fcFlipBtn" class="btn btn-primary" type="button">Reveal Answer</button>
+            <button id="fcNeedsReviewBtn" class="btn btn-outline hidden" type="button">Keep Practicing</button>
+            <button id="fcMasteredBtn" class="btn btn-jade hidden" type="button">✓ Mark Mastered</button>
+            <button id="fcNextBtn" class="btn btn-outline" type="button">Next →</button>
           </div>
         </div>
 
@@ -309,12 +272,12 @@
           </select>
         </div>
 
-        <!-- Saved Characters Grid -->
+        <!-- Empty State -->
         <div id="savedEmptyState" class="empty-state">
           <div class="empty-icon">字</div>
           <h3>No characters saved yet</h3>
-          <p>Start practicing in the <strong>Practice</strong> tab and click any character—or click <em>Mark All Characters Learned</em>—to build your personal character library with pinyin, English meanings, and text-to-speech.</p>
-          <button id="goToPracticeBtn" class="btn btn-primary">Start Practicing</button>
+          <p>Tap any character while practicing—or click <em>Save all characters in sentence</em>—to build your personal library with pinyin, English meanings, and live text-to-speech.</p>
+          <button id="goToPracticeBtn" class="btn btn-primary" type="button">Start Practicing</button>
         </div>
 
         <div id="savedCharactersGrid" class="saved-grid"></div>
@@ -324,8 +287,8 @@
       <section id="tab-tts" class="tab-panel" role="tabpanel">
         <div class="tts-studio-card">
           <div class="section-header">
-            <h2>Live Chinese Text-to-Speech &amp; Breakdown</h2>
-            <span class="section-sub">Type or paste any Simplified Chinese text to hear it spoken live and inspect known characters with pinyin &amp; meanings</span>
+            <h2>Live Chinese Text-to-Speech</h2>
+            <span class="section-sub">Type or paste any Simplified Chinese text to hear it spoken live and click characters to save them</span>
           </div>
 
           <textarea
@@ -337,38 +300,25 @@
           >我今天很高兴学习中文！</textarea>
 
           <div class="tts-studio-controls">
-            <button id="customSpeakBtn" class="btn btn-primary">▶ Speak Live</button>
-            <button id="customSpeakSlowBtn" class="btn btn-secondary">🐢 Speak Slowly</button>
-            <button id="customStopBtn" class="btn btn-ghost">⏹ Stop</button>
-            <button id="customAnalyzeBtn" class="btn btn-outline">Analyze Characters</button>
+            <button id="customSpeakBtn" class="btn btn-primary" type="button">🔊 Speak Live</button>
+            <button id="customSpeakSlowBtn" class="btn btn-secondary" type="button">🐢 Speak Slowly</button>
+            <button id="customStopBtn" class="btn btn-ghost" type="button">⏹ Stop</button>
           </div>
 
           <div class="tts-quick-samples">
-            <span class="sample-label">Try a phrase:</span>
-            <button class="chip-btn" data-sample="你好，请问这个多少钱？">你好，请问这个多少钱？</button>
-            <button class="chip-btn" data-sample="我想喝一杯热茶，谢谢！">我想喝一杯热茶，谢谢！</button>
-            <button class="chip-btn" data-sample="今天的天气非常舒服，我们去公园散步吧。">今天的天气非常舒服，我们去公园散步吧。</button>
+            <span class="sample-label">Try:</span>
+            <button class="chip-btn" type="button" data-sample="你好，请问这个多少钱？">你好，请问这个多少钱？</button>
+            <button class="chip-btn" type="button" data-sample="我想喝一杯热茶，谢谢！">我想喝一杯热茶，谢谢！</button>
+            <button class="chip-btn" type="button" data-sample="今天的天气非常舒服，我们去公园散步吧。">今天的天气非常舒服，我们去公园散步吧。</button>
           </div>
 
           <div class="tts-breakdown-wrap">
-            <h3>Character Breakdown (Click any character to hear or save)</h3>
+            <h3>Character Breakdown</h3>
             <div id="customBreakdownStage" class="sentence-stage compact-stage"></div>
           </div>
         </div>
       </section>
     </main>
-
-    <!-- Footer -->
-    <footer class="app-footer">
-      <span>Hanzi Studio · Progress saved automatically in your browser</span>
-      <span class="tone-legend">
-        <span class="tone-dot t1">Tone 1 ¯</span>
-        <span class="tone-dot t2">Tone 2 ´</span>
-        <span class="tone-dot t3">Tone 3 ˇ</span>
-        <span class="tone-dot t4">Tone 4 `</span>
-        <span class="tone-dot t5">Neutral</span>
-      </span>
-    </footer>
   </div>
 
   <!-- Add Custom Character Modal -->
@@ -376,7 +326,7 @@
     <div class="modal-card">
       <div class="modal-header">
         <h3 id="addCharModalTitle">Add Character to Saved Progress</h3>
-        <button id="closeAddCharModal" class="btn btn-ghost btn-sm" aria-label="Close">✕</button>
+        <button id="closeAddCharModal" class="btn btn-ghost btn-sm" type="button" aria-label="Close">✕</button>
       </div>
       <form id="addCharForm" class="modal-form">
         <label class="form-field">
@@ -384,7 +334,7 @@
           <input type="text" id="newCharInput" maxlength="4" required placeholder="e.g. 爱" />
         </label>
         <label class="form-field">
-          <span>Pinyin (with tone marks or numbers)</span>
+          <span>Pinyin (with tone marks)</span>
           <input type="text" id="newPinyinInput" required placeholder="e.g. ài" />
         </label>
         <label class="form-field">

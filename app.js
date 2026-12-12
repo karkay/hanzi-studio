@@ -24,7 +24,7 @@
     revealChars: true,
     revealPinyin: true,
     revealGloss: true,
-    // Selected character for inspector
+    // Selected character for quickbar (only shown when user clicks a character)
     selectedChar: null,
     selectedContext: "",
     // Saved characters map: { [char]: { char, pinyin, tone, meaning, mastered, learnedAt, reviews, custom } }
@@ -58,60 +58,47 @@
     navTabs: document.querySelectorAll(".nav-tab"),
     tabPanels: document.querySelectorAll(".tab-panel"),
     navLearnedCount: $("navLearnedCount"),
-    globalSpeed: $("globalSpeed"),
-    voiceSelect: $("voiceSelect"),
     ttsWarning: $("ttsWarning"),
 
-    // Practice toolbar
+    // Home / Practice card controls
+    sentenceCounter: $("sentenceCounter"),
     modeReadingBtn: $("modeReadingBtn"),
     modeListeningBtn: $("modeListeningBtn"),
+    toggleOptionsBtn: $("toggleOptionsBtn"),
+    optionsDrawer: $("optionsDrawer"),
     levelFilter: $("levelFilter"),
     topicFilter: $("topicFilter"),
+    globalSpeed: $("globalSpeed"),
+    voiceSelect: $("voiceSelect"),
     togglePinyin: $("togglePinyin"),
     toggleGloss: $("toggleGloss"),
     toggleTones: $("toggleTones"),
+    playWordByWordBtn: $("playWordByWordBtn"),
 
-    // Progress strip
-    sentenceLevel: $("sentenceLevel"),
-    sentenceTopic: $("sentenceTopic"),
-    sentenceCounter: $("sentenceCounter"),
-    overallProgressFill: $("overallProgressFill"),
-    overallProgressText: $("overallProgressText"),
-
-    // Study card
+    // Listening mode reveal strip
     listeningBanner: $("listeningBanner"),
     revealCharsBtn: $("revealCharsBtn"),
     revealPinyinBtn: $("revealPinyinBtn"),
-    revealGlossBtn: $("revealGlossBtn"),
     revealAllBtn: $("revealAllBtn"),
-    playSentenceBtn: $("playSentenceBtn"),
-    playWordByWordBtn: $("playWordByWordBtn"),
-    stopSpeechBtn: $("stopSpeechBtn"),
+
+    // Sentence stage & primary buttons
     sentenceStage: $("sentenceStage"),
-    translationBox: $("translationBox"),
     naturalTranslation: $("naturalTranslation"),
-    grammarNote: $("grammarNote"),
-    toggleTranslationBtn: $("toggleTranslationBtn"),
-    listeningQuizBox: $("listeningQuizBox"),
-    quizOptions: $("quizOptions"),
-    quizFeedback: $("quizFeedback"),
+    playSentenceBtn: $("playSentenceBtn"),
+    stopSpeechBtn: $("stopSpeechBtn"),
     prevSentenceBtn: $("prevSentenceBtn"),
     nextSentenceBtn: $("nextSentenceBtn"),
-    randomSentenceBtn: $("randomSentenceBtn"),
     markAllLearnedBtn: $("markAllLearnedBtn"),
 
-    // Inspector
+    // Character quickbar (shown on character click)
+    charQuickbar: $("charQuickbar"),
     inspChar: $("inspChar"),
     inspPinyin: $("inspPinyin"),
-    inspTone: $("inspTone"),
-    inspStatus: $("inspStatus"),
     inspMeaning: $("inspMeaning"),
     inspContext: $("inspContext"),
     inspSpeakBtn: $("inspSpeakBtn"),
     inspToggleLearnedBtn: $("inspToggleLearnedBtn"),
-
-    // Sentence list
-    sentenceListGrid: $("sentenceListGrid"),
+    closeQuickbarBtn: $("closeQuickbarBtn"),
 
     // Saved progress tab
     statLearned: $("statLearned"),
@@ -150,7 +137,6 @@
     customSpeakBtn: $("customSpeakBtn"),
     customSpeakSlowBtn: $("customSpeakSlowBtn"),
     customStopBtn: $("customStopBtn"),
-    customAnalyzeBtn: $("customAnalyzeBtn"),
     customBreakdownStage: $("customBreakdownStage"),
 
     // Modal & Toast
@@ -207,7 +193,7 @@
         })
       );
     } catch (e) {
-      // ignore storage errors
+      // ignore
     }
   }
 
@@ -219,7 +205,7 @@
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
       els.toast.classList.add("hidden");
-    }, 2600);
+    }, 2400);
   }
 
   // -------------------- Live Text-to-Speech Engine --------------------
@@ -227,15 +213,12 @@
 
   function loadVoices() {
     if (!speechSupported) {
-      els.ttsWarning.textContent =
-        "Your browser does not support Web Speech synthesis. Please try Chrome, Safari, or Edge for live Chinese audio.";
       els.ttsWarning.classList.remove("hidden");
       return;
     }
 
     const allVoices = window.speechSynthesis.getVoices() || [];
     const zhVoices = allVoices.filter((v) => /^zh([-_]|$)/i.test(v.lang));
-    // Prefer zh-CN / Simplified Mandarin first
     zhVoices.sort((a, b) => {
       const score = (v) => {
         let s = 0;
@@ -243,7 +226,7 @@
         const name = (v.name || "").toLowerCase();
         if (lang.includes("cn") || lang.includes("hans")) s += 20;
         if (name.includes("tingting") || name.includes("xiaoxiao") || name.includes("google") || name.includes("mandarin")) s += 10;
-        if (lang.includes("hk") || lang.includes("yue")) s -= 15; // deprioritize Cantonese for Mandarin learning
+        if (lang.includes("hk") || lang.includes("yue")) s -= 15;
         return s;
       };
       return score(b) - score(a);
@@ -255,7 +238,7 @@
     if (zhVoices.length === 0) {
       const opt = document.createElement("option");
       opt.value = "";
-      opt.textContent = "Default Mandarin (zh-CN)";
+      opt.textContent = "Auto Mandarin (zh-CN)";
       els.voiceSelect.appendChild(opt);
     } else {
       els.ttsWarning.classList.add("hidden");
@@ -466,8 +449,7 @@
 
   function refreshAfterProgressChange() {
     renderSentenceStage();
-    renderInspector();
-    renderSentenceMiniGrid();
+    renderQuickbar();
     renderSavedCharacters();
     renderCustomBreakdown();
   }
@@ -498,7 +480,6 @@
     });
     state.currentIndex = 0;
     loadSentence(0);
-    renderSentenceMiniGrid();
   }
 
   function setMode(mode) {
@@ -508,13 +489,10 @@
 
     if (mode === "listening") {
       els.listeningBanner.classList.remove("hidden");
-      els.listeningQuizBox.classList.remove("hidden");
       resetListeningMasks();
-      renderListeningQuiz();
-      setTimeout(() => playCurrentSentence(), 180);
+      setTimeout(() => playCurrentSentence(), 150);
     } else {
       els.listeningBanner.classList.add("hidden");
-      els.listeningQuizBox.classList.add("hidden");
       state.revealChars = true;
       state.revealPinyin = true;
       state.revealGloss = true;
@@ -535,33 +513,22 @@
     stopSpeech();
     if (state.filteredSentences.length === 0) return;
     state.currentIndex = (index + state.filteredSentences.length) % state.filteredSentences.length;
-    const sentence = getCurrentSentence();
+    state.selectedChar = null;
+    els.charQuickbar.classList.add("hidden");
 
     if (state.mode === "listening") {
       resetListeningMasks();
-      renderListeningQuiz();
     } else {
       state.revealChars = true;
       state.revealPinyin = true;
       state.revealGloss = true;
+      state.showTranslation = true;
     }
 
-    // Default inspector to first character of the sentence
-    const firstWord = sentence.words.find((w) => w.chars && w.chars.length > 0);
-    if (firstWord) {
-      const ch = firstWord.chars[0];
-      state.selectedChar = { c: ch.c, p: ch.p, t: ch.t, m: ch.m };
-      state.selectedContext = `${firstWord.chars.map((x) => x.c).join("")} — ${firstWord.gloss}`;
-    }
-
-    els.sentenceLevel.textContent = sentence.level;
-    els.sentenceTopic.textContent = sentence.topic;
-    els.sentenceCounter.textContent = `Sentence ${state.currentIndex + 1} of ${state.filteredSentences.length}`;
+    els.sentenceCounter.textContent = `${state.currentIndex + 1} / ${state.filteredSentences.length}`;
 
     renderSentenceStage();
     renderTranslationBox();
-    renderInspector();
-    renderSentenceMiniGrid();
   }
 
   function renderSentenceStage() {
@@ -624,9 +591,8 @@
 
         tile.addEventListener("click", () => {
           state.selectedChar = { c: item.c, p: item.p, t: item.t, m: item.m };
-          state.selectedContext = `${wordText} (${word.gloss || item.m})`;
-          renderInspector();
-          // Update selected highlight without rebuilding whole DOM
+          state.selectedContext = `${wordText} · ${word.gloss || item.m}`;
+          renderQuickbar();
           els.sentenceStage.querySelectorAll(".char-tile.selected").forEach((el) => el.classList.remove("selected"));
           tile.classList.add("selected");
           speakText(item.c);
@@ -641,7 +607,7 @@
       const glossEl = document.createElement("div");
       glossEl.className = "word-gloss";
       glossEl.textContent = word.gloss || "·";
-      glossEl.title = `Click to hear word: ${wordText}`;
+      glossEl.title = `Click to hear: ${wordText}`;
       glossEl.style.cursor = "pointer";
       glossEl.addEventListener("click", () => speakText(wordText));
       group.appendChild(glossEl);
@@ -649,7 +615,6 @@
       els.sentenceStage.appendChild(group);
     });
 
-    // Update "Mark All Learned" button label
     const sentenceChars = [];
     sentence.words.forEach((w) => {
       if (w.chars) w.chars.forEach((ch) => sentenceChars.push(ch.c));
@@ -657,8 +622,8 @@
     const uniqueSentenceChars = [...new Set(sentenceChars)];
     const allLearned = uniqueSentenceChars.every((c) => isCharLearned(c));
     els.markAllLearnedBtn.textContent = allLearned
-      ? "✓ All Characters Saved"
-      : `✓ Mark All ${uniqueSentenceChars.length} Characters Learned`;
+      ? "✓ All characters saved"
+      : "+ Save all characters in sentence";
   }
 
   function renderTranslationBox() {
@@ -667,57 +632,13 @@
 
     els.naturalTranslation.textContent = sentence.english;
     els.naturalTranslation.classList.toggle("blurred", !state.showTranslation);
-    els.toggleTranslationBtn.textContent = state.showTranslation ? "Hide" : "Show";
+  }
 
-    if (sentence.note && state.showTranslation) {
-      els.grammarNote.textContent = `Tip: ${sentence.note}`;
-      els.grammarNote.classList.remove("hidden");
-    } else {
-      els.grammarNote.classList.add("hidden");
+  function renderQuickbar() {
+    if (!state.selectedChar) {
+      els.charQuickbar.classList.add("hidden");
+      return;
     }
-  }
-
-  function renderListeningQuiz() {
-    const sentence = getCurrentSentence();
-    if (!sentence) return;
-
-    els.quizFeedback.textContent = "";
-    els.quizFeedback.className = "quiz-feedback";
-    els.quizOptions.innerHTML = "";
-
-    // Pick 3 distinct distractor English sentences
-    const others = SENTENCES.filter((s) => s.id !== sentence.id);
-    const shuffled = others.sort(() => Math.random() - 0.5).slice(0, 3);
-    const choices = [sentence, ...shuffled].sort(() => Math.random() - 0.5);
-
-    choices.forEach((choice) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "quiz-option";
-      btn.textContent = choice.english;
-      btn.addEventListener("click", () => {
-        if (choice.id === sentence.id) {
-          btn.classList.add("correct");
-          els.quizFeedback.textContent = "✓ Correct! Revealed below.";
-          els.quizFeedback.className = "quiz-feedback correct";
-          state.revealChars = true;
-          state.revealPinyin = true;
-          state.revealGloss = true;
-          state.showTranslation = true;
-          renderSentenceStage();
-          renderTranslationBox();
-        } else {
-          btn.classList.add("wrong");
-          els.quizFeedback.textContent = "Not quite — listen again and try another!";
-          els.quizFeedback.className = "quiz-feedback wrong";
-        }
-      });
-      els.quizOptions.appendChild(btn);
-    });
-  }
-
-  function renderInspector() {
-    if (!state.selectedChar) return;
     const ch = state.selectedChar.c;
     const canonical = CHAR_DICT[ch];
     const saved = state.savedChars[ch];
@@ -727,60 +648,16 @@
     const meaning = (saved && saved.meaning) || state.selectedChar.m || (canonical ? canonical.m : "");
 
     els.inspChar.textContent = ch;
-    els.inspChar.className = `inspector-hanzi tone-${tone}`;
+    els.inspChar.className = `quickbar-hanzi tone-${tone}`;
     els.inspPinyin.textContent = pinyin;
-    els.inspPinyin.className = `inspector-pinyin tone-${tone}`;
-    els.inspTone.textContent = TONE_LABELS[tone] || "Mandarin Tone";
+    els.inspPinyin.className = `quickbar-pinyin tone-${tone}`;
     els.inspMeaning.textContent = meaning;
-    els.inspContext.textContent = state.selectedContext
-      ? `In this sentence: ${state.selectedContext}`
-      : "";
+    els.inspContext.textContent = state.selectedContext || "";
 
     const learned = isCharLearned(ch);
-    els.inspStatus.textContent = learned
-      ? saved.mastered
-        ? "★ Mastered"
-        : "✓ Saved in My Characters"
-      : "Not Saved Yet";
-    els.inspStatus.classList.toggle("saved", learned);
-
-    els.inspToggleLearnedBtn.textContent = learned ? "✓ Saved (Click to Remove)" : "+ Save to Learned";
-    els.inspToggleLearnedBtn.className = learned ? "btn btn-jade" : "btn btn-primary";
-  }
-
-  function renderSentenceMiniGrid() {
-    els.sentenceListGrid.innerHTML = "";
-    const current = getCurrentSentence();
-
-    state.filteredSentences.forEach((s, idx) => {
-      const card = document.createElement("button");
-      card.type = "button";
-      card.className = "sentence-mini-card";
-      if (current && current.id === s.id) card.classList.add("active");
-
-      const chars = [];
-      s.words.forEach((w) => {
-        if (w.chars) w.chars.forEach((c) => chars.push(c.c));
-      });
-      const unique = [...new Set(chars)];
-      const learnedCnt = unique.filter((c) => isCharLearned(c)).length;
-
-      card.innerHTML = `
-        <div class="mini-top">
-          <span>${s.level} · ${s.topic}</span>
-          <span>${learnedCnt}/${unique.length} ✓</span>
-        </div>
-        <div class="mini-zh">${getSentenceText(s)}</div>
-        <div class="mini-en">${s.english}</div>
-      `;
-
-      card.addEventListener("click", () => {
-        loadSentence(idx);
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      });
-
-      els.sentenceListGrid.appendChild(card);
-    });
+    els.inspToggleLearnedBtn.textContent = learned ? "✓ Saved" : "+ Save";
+    els.inspToggleLearnedBtn.className = learned ? "btn btn-jade btn-sm" : "btn btn-primary btn-sm";
+    els.charQuickbar.classList.remove("hidden");
   }
 
   // -------------------- Saved Progress Tab --------------------
@@ -802,12 +679,7 @@
       }
     });
 
-    const pct = totalCurriculum > 0 ? Math.round((curriculumLearned / totalCurriculum) * 100) : 0;
-
     els.navLearnedCount.textContent = String(totalSaved);
-    els.overallProgressFill.style.width = `${pct}%`;
-    els.overallProgressText.textContent = `${curriculumLearned} / ${totalCurriculum} chars learned (${pct}%)`;
-
     els.statLearned.textContent = String(totalSaved);
     els.statLearnedOf.textContent = `${curriculumLearned} of ${totalCurriculum} curriculum chars`;
     els.statMastered.textContent = String(masteredCount);
@@ -865,7 +737,7 @@
       const examples = CHAR_EXAMPLES[item.char] || [];
       const exHtml =
         examples.length > 0
-          ? `<div class="saved-example" title="Example sentence from curriculum">
+          ? `<div class="saved-example" title="Click to hear example sentence">
                <span class="saved-example-zh">${examples[0].zh}</span>
                <span>${examples[0].english}</span>
              </div>`
@@ -883,7 +755,7 @@
           </div>
           <div class="saved-card-controls">
             <button type="button" class="tts-round-btn" title="Listen to pronunciation" aria-label="Pronounce ${item.char}">🔊</button>
-            <button type="button" class="mastery-badge ${item.mastered ? "mastered" : "learning"}" title="Click to toggle mastery status">
+            <button type="button" class="mastery-badge ${item.mastered ? "mastered" : "learning"}" title="Toggle mastery status">
               ${item.mastered ? "★ Mastered" : "Learning"}
             </button>
           </div>
@@ -896,28 +768,24 @@
         </div>
       `;
 
-      // TTS Button on card
       card.querySelector(".tts-round-btn").addEventListener("click", () => {
         speakText(item.char);
       });
 
-      // Click example sentence to hear full sentence
       const exEl = card.querySelector(".saved-example");
       if (exEl && examples[0]) {
         exEl.style.cursor = "pointer";
         exEl.addEventListener("click", () => speakText(examples[0].zh));
       }
 
-      // Toggle mastery
       card.querySelector(".mastery-badge").addEventListener("click", () => {
         state.savedChars[item.char].mastered = !state.savedChars[item.char].mastered;
         state.savedChars[item.char].reviews = (state.savedChars[item.char].reviews || 0) + 1;
         saveProgress();
         renderSavedCharacters();
-        renderInspector();
+        renderQuickbar();
       });
 
-      // Remove character
       card.querySelector(".remove-char-btn").addEventListener("click", () => {
         removeCharFromLearned(item.char);
         refreshAfterProgressChange();
@@ -1072,7 +940,6 @@
         if (info.pinyin) {
           toggleCharLearned(info);
         } else {
-          // Open custom add modal prefilled with this character
           openAddCharModal(ch);
         }
       });
@@ -1174,21 +1041,18 @@
       });
     });
 
-    // Global speech controls
-    els.globalSpeed.addEventListener("change", () => {
-      state.rate = parseFloat(els.globalSpeed.value) || 0.75;
-      savePrefs();
-    });
-    els.voiceSelect.addEventListener("change", () => {
-      state.selectedVoiceURI = els.voiceSelect.value;
-      savePrefs();
+    // Options Drawer Toggle
+    els.toggleOptionsBtn.addEventListener("click", () => {
+      const isOpen = !els.optionsDrawer.classList.contains("hidden");
+      els.optionsDrawer.classList.toggle("hidden", isOpen);
+      els.toggleOptionsBtn.setAttribute("aria-expanded", String(!isOpen));
     });
 
     // Mode switch
     els.modeReadingBtn.addEventListener("click", () => setMode("reading"));
     els.modeListeningBtn.addEventListener("click", () => setMode("listening"));
 
-    // Filters & Display toggles
+    // Options Controls
     els.levelFilter.addEventListener("change", () => {
       state.levelFilter = els.levelFilter.value;
       applyFilters();
@@ -1196,6 +1060,14 @@
     els.topicFilter.addEventListener("change", () => {
       state.topicFilter = els.topicFilter.value;
       applyFilters();
+    });
+    els.globalSpeed.addEventListener("change", () => {
+      state.rate = parseFloat(els.globalSpeed.value) || 0.75;
+      savePrefs();
+    });
+    els.voiceSelect.addEventListener("change", () => {
+      state.selectedVoiceURI = els.voiceSelect.value;
+      savePrefs();
     });
     els.togglePinyin.addEventListener("change", () => {
       state.showPinyin = els.togglePinyin.checked;
@@ -1220,10 +1092,6 @@
       state.revealPinyin = true;
       renderSentenceStage();
     });
-    els.revealGlossBtn.addEventListener("click", () => {
-      state.revealGloss = true;
-      renderSentenceStage();
-    });
     els.revealAllBtn.addEventListener("click", () => {
       state.revealChars = true;
       state.revealPinyin = true;
@@ -1233,16 +1101,14 @@
       renderTranslationBox();
     });
 
-    // Audio buttons
+    // Primary audio & navigation
     els.playSentenceBtn.addEventListener("click", playCurrentSentence);
     els.playWordByWordBtn.addEventListener("click", playWordByWord);
     els.stopSpeechBtn.addEventListener("click", stopSpeech);
+    els.prevSentenceBtn.addEventListener("click", () => loadSentence(state.currentIndex - 1));
+    els.nextSentenceBtn.addEventListener("click", () => loadSentence(state.currentIndex + 1));
 
-    // Translation show/hide
-    els.toggleTranslationBtn.addEventListener("click", () => {
-      state.showTranslation = !state.showTranslation;
-      renderTranslationBox();
-    });
+    // Clicking blurred translation reveals it
     els.naturalTranslation.addEventListener("click", () => {
       if (!state.showTranslation) {
         state.showTranslation = true;
@@ -1250,18 +1116,7 @@
       }
     });
 
-    // Navigation & Mark All Learned
-    els.prevSentenceBtn.addEventListener("click", () => loadSentence(state.currentIndex - 1));
-    els.nextSentenceBtn.addEventListener("click", () => loadSentence(state.currentIndex + 1));
-    els.randomSentenceBtn.addEventListener("click", () => {
-      if (state.filteredSentences.length <= 1) return;
-      let next = state.currentIndex;
-      while (next === state.currentIndex) {
-        next = Math.floor(Math.random() * state.filteredSentences.length);
-      }
-      loadSentence(next);
-    });
-
+    // Save all characters in sentence
     els.markAllLearnedBtn.addEventListener("click", () => {
       const sentence = getCurrentSentence();
       if (!sentence) return;
@@ -1287,12 +1142,12 @@
       refreshAfterProgressChange();
       showToast(
         added > 0
-          ? `Saved ${added} new character${added === 1 ? "" : "s"} to My Characters!`
-          : "All characters in this sentence are already saved!"
+          ? `Saved ${added} character${added === 1 ? "" : "s"} to My Characters`
+          : "All characters in this sentence are already saved"
       );
     });
 
-    // Inspector actions
+    // Quickbar actions
     els.inspSpeakBtn.addEventListener("click", () => {
       if (state.selectedChar) speakText(state.selectedChar.c);
     });
@@ -1305,6 +1160,11 @@
         t: canonical ? canonical.t : state.selectedChar.t,
         m: canonical ? canonical.m : state.selectedChar.m
       });
+    });
+    els.closeQuickbarBtn.addEventListener("click", () => {
+      state.selectedChar = null;
+      els.charQuickbar.classList.add("hidden");
+      els.sentenceStage.querySelectorAll(".char-tile.selected").forEach((el) => el.classList.remove("selected"));
     });
 
     // Saved progress controls
@@ -1367,7 +1227,6 @@
       speakText((els.customTtsInput.value || "").trim(), { rate: 0.55 });
     });
     els.customStopBtn.addEventListener("click", stopSpeech);
-    els.customAnalyzeBtn.addEventListener("click", renderCustomBreakdown);
     els.customTtsInput.addEventListener("input", renderCustomBreakdown);
     document.querySelectorAll(".chip-btn[data-sample]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -1408,8 +1267,6 @@
         loadSentence(state.currentIndex + 1);
       } else if (e.key === "ArrowLeft") {
         loadSentence(state.currentIndex - 1);
-      } else if (e.key.toLowerCase() === "w") {
-        playWordByWord();
       }
     });
   }
