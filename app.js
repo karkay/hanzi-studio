@@ -63,6 +63,8 @@
     ttsWarning: $("ttsWarning"),
 
     // Home / Practice card controls
+    hskPills: document.querySelectorAll(".hsk-pill"),
+    sentenceLevel: $("sentenceLevel"),
     sentenceCounter: $("sentenceCounter"),
     modeReadingBtn: $("modeReadingBtn"),
     modeListeningBtn: $("modeListeningBtn"),
@@ -723,7 +725,12 @@
   }
 
   function populateTopics() {
-    const topics = [...new Set(SENTENCES.map((s) => s.topic))];
+    const pool =
+      state.levelFilter === "all"
+        ? SENTENCES
+        : SENTENCES.filter((s) => s.level === state.levelFilter);
+    const topics = [...new Set(pool.map((s) => s.topic))];
+    const prev = state.topicFilter;
     els.topicFilter.innerHTML = '<option value="all">All Topics</option>';
     topics.forEach((t) => {
       const opt = document.createElement("option");
@@ -731,6 +738,24 @@
       opt.textContent = t;
       els.topicFilter.appendChild(opt);
     });
+    if (prev !== "all" && topics.includes(prev)) {
+      els.topicFilter.value = prev;
+    } else {
+      state.topicFilter = "all";
+      els.topicFilter.value = "all";
+    }
+  }
+
+  function setLevelFilter(level) {
+    state.levelFilter = level;
+    if (els.levelFilter) els.levelFilter.value = level;
+    if (els.hskPills) {
+      els.hskPills.forEach((pill) => {
+        pill.classList.toggle("active", pill.dataset.level === level);
+      });
+    }
+    populateTopics();
+    applyFilters();
   }
 
   function applyFilters() {
@@ -790,6 +815,8 @@
       state.showTranslation = true;
     }
 
+    const current = getCurrentSentence();
+    if (els.sentenceLevel && current) els.sentenceLevel.textContent = current.level;
     els.sentenceCounter.textContent = `${state.currentIndex + 1} / ${state.filteredSentences.length}`;
 
     renderSentenceStage();
@@ -1317,10 +1344,18 @@
     els.modeReadingBtn.addEventListener("click", () => setMode("reading"));
     els.modeListeningBtn.addEventListener("click", () => setMode("listening"));
 
+    // HSK Level Bar pills
+    if (els.hskPills) {
+      els.hskPills.forEach((pill) => {
+        pill.addEventListener("click", () => {
+          setLevelFilter(pill.dataset.level || "all");
+        });
+      });
+    }
+
     // Options Controls
     els.levelFilter.addEventListener("change", () => {
-      state.levelFilter = els.levelFilter.value;
-      applyFilters();
+      setLevelFilter(els.levelFilter.value);
     });
     els.topicFilter.addEventListener("change", () => {
       state.topicFilter = els.topicFilter.value;

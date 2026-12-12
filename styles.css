@@ -322,6 +322,50 @@ body {
   margin: 0 auto;
 }
 
+.hsk-bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.hsk-pill {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.hsk-pill:hover {
+  border-color: var(--border-strong);
+  color: var(--ink);
+  background: var(--surface-muted);
+}
+
+.hsk-pill.active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+  box-shadow: var(--shadow-sm);
+}
+
+.level-badge {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--seal);
+  background: var(--seal-soft);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
 .study-card {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -334,14 +378,16 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
+  flex-wrap: wrap;
   margin-bottom: 12px;
 }
 
 .card-top-left {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  flex-wrap: wrap;
 }
 
 .counter-pill {

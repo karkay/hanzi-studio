@@ -48,11 +48,23 @@
       <!-- ================= TAB 1: SIMPLE PRACTICE HOME ================= -->
       <section id="tab-practice" class="tab-panel active" role="tabpanel">
         <div class="practice-focus-wrap">
+          <!-- Clean HSK Level Bar -->
+          <div class="hsk-bar" id="hskBar" role="group" aria-label="Select HSK level">
+            <button class="hsk-pill active" data-level="all" type="button">All</button>
+            <button class="hsk-pill" data-level="HSK 1" type="button">HSK 1</button>
+            <button class="hsk-pill" data-level="HSK 2" type="button">HSK 2</button>
+            <button class="hsk-pill" data-level="HSK 3" type="button">HSK 3</button>
+            <button class="hsk-pill" data-level="HSK 4" type="button">HSK 4</button>
+            <button class="hsk-pill" data-level="HSK 5" type="button">HSK 5</button>
+            <button class="hsk-pill" data-level="HSK 6" type="button">HSK 6</button>
+          </div>
+
           <article class="study-card" id="studyCard">
             <!-- Quiet top row inside card -->
             <div class="card-top-row">
               <div class="card-top-left">
-                <span class="counter-pill" id="sentenceCounter">1 / 25</span>
+                <span class="level-badge" id="sentenceLevel">HSK 1</span>
+                <span class="counter-pill" id="sentenceCounter">1 / 120</span>
                 <div class="mode-switch" role="group" aria-label="Practice mode">
                   <button id="modeReadingBtn" class="mode-btn active" data-mode="reading">Reading</button>
                   <button id="modeListeningBtn" class="mode-btn" data-mode="listening">Listening</button>
@@ -70,10 +82,13 @@
                 <label class="option-field">
                   <span>Level</span>
                   <select id="levelFilter" class="filter-select" aria-label="Filter by HSK level">
-                    <option value="all">All Levels</option>
-                    <option value="HSK 1">HSK 1</option>
-                    <option value="HSK 2">HSK 2</option>
-                    <option value="HSK 3">HSK 3</option>
+                    <option value="all">All Levels (HSK 1–6)</option>
+                    <option value="HSK 1">HSK 1 · Beginner</option>
+                    <option value="HSK 2">HSK 2 · Elementary</option>
+                    <option value="HSK 3">HSK 3 · Lower Int.</option>
+                    <option value="HSK 4">HSK 4 · Intermediate</option>
+                    <option value="HSK 5">HSK 5 · Upper Int.</option>
+                    <option value="HSK 6">HSK 6 · Advanced</option>
                   </select>
                 </label>
                 <label class="option-field">
@@ -374,6 +389,7 @@
   <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
   <script src="data.js"></script>
+  <script src="data-hsk-levels.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
