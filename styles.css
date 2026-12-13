@@ -120,6 +120,7 @@ body {
 
 .nav-tabs {
   display: flex;
+  flex-wrap: wrap;
   background: var(--surface-muted);
   padding: 4px;
   border-radius: 12px;
@@ -134,12 +135,12 @@ body {
   font-family: inherit;
   font-size: 13.5px;
   font-weight: 600;
-  padding: 7px 14px;
+  padding: 7px 13px;
   border-radius: 9px;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   transition: all 0.15s ease;
 }
 
@@ -822,7 +823,204 @@ body.tone-colors-on .masked-pinyin .char-pinyin,
 }
 
 /* ==========================================================================
-   TAB 2: Saved Progress / My Characters
+   TAB 2: Learn Characters (One Character at a Time)
+   ========================================================================== */
+.char-learn-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+
+.char-hsk-bar {
+  margin-bottom: 0;
+  justify-content: flex-start;
+}
+
+.unlearned-toggle {
+  white-space: nowrap;
+}
+
+.cl-status-pill {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: var(--surface-muted);
+  color: var(--ink-muted);
+}
+
+.cl-status-pill.learned {
+  background: var(--jade-soft);
+  color: var(--jade);
+}
+
+.cl-hero {
+  text-align: center;
+  padding: 20px 12px 26px;
+  border-bottom: 1px solid var(--border);
+}
+
+.cl-hanzi {
+  font-family: var(--font-hanzi);
+  font-size: 84px;
+  font-weight: 500;
+  line-height: 1.12;
+  color: var(--ink);
+}
+
+.cl-pinyin {
+  font-size: 24px;
+  font-weight: 700;
+  margin-top: 4px;
+}
+
+.cl-tone {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-muted);
+  margin-top: 4px;
+}
+
+.cl-meaning {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--ink);
+  margin-top: 12px;
+}
+
+.cl-listen-btn {
+  margin-top: 18px;
+}
+
+.cl-examples-section {
+  padding: 20px 0 8px;
+}
+
+.cl-examples-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--ink-muted);
+}
+
+.cl-examples-hint {
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 500;
+}
+
+.cl-examples-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.cl-example-item {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 13px 15px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.cl-example-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.cl-example-chars {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px 4px;
+  margin-bottom: 7px;
+}
+
+.cl-mini-char {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2px 3px;
+  border-radius: 7px;
+}
+
+.cl-mini-char.is-target {
+  background: var(--seal-soft);
+  border: 1px solid rgba(200, 75, 49, 0.35);
+  padding: 2px 5px;
+}
+
+.cl-mini-hanzi {
+  font-family: var(--font-hanzi);
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.15;
+}
+
+.cl-mini-char.is-target .cl-mini-hanzi {
+  font-weight: 700;
+}
+
+.cl-mini-py {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  line-height: 1.2;
+}
+
+.cl-mini-punct {
+  font-family: var(--font-hanzi);
+  font-size: 20px;
+  color: var(--ink-muted);
+  padding-bottom: 13px;
+}
+
+.cl-example-en {
+  font-size: 13.5px;
+  color: var(--ink-secondary);
+  line-height: 1.4;
+}
+
+.cl-controls {
+  margin-top: 14px;
+  flex-wrap: wrap;
+}
+
+.saved-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.study-char-btn {
+  border: none;
+  background: transparent;
+  color: var(--jade);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 7px;
+  border-radius: 6px;
+}
+
+.study-char-btn:hover {
+  background: var(--jade-soft);
+}
+
+/* ==========================================================================
+   TAB 3: Saved Progress / My Characters
    ========================================================================== */
 .stats-grid {
   display: grid;

@@ -37,6 +37,12 @@
     isSequencePlaying: false,
     sequenceCancelToken: 0,
     speechFailedOnce: false,
+    // Character Learning mode state
+    clLevel: "all",
+    clUnlearnedOnly: false,
+    clList: [],
+    clIndex: 0,
+    clPinnedChar: null,
     // Flashcards state
     fcActive: false,
     fcList: [],
@@ -63,7 +69,7 @@
     ttsWarning: $("ttsWarning"),
 
     // Home / Practice card controls
-    hskPills: document.querySelectorAll(".hsk-pill"),
+    hskPills: document.querySelectorAll("#hskBar .hsk-pill"),
     sentenceLevel: $("sentenceLevel"),
     sentenceCounter: $("sentenceCounter"),
     modeReadingBtn: $("modeReadingBtn"),
@@ -105,6 +111,26 @@
     inspSpeakBtn: $("inspSpeakBtn"),
     inspToggleLearnedBtn: $("inspToggleLearnedBtn"),
     closeQuickbarBtn: $("closeQuickbarBtn"),
+
+    // Character Learning mode
+    charHskPills: document.querySelectorAll("#charHskBar .char-hsk-pill"),
+    charUnlearnedOnly: $("charUnlearnedOnly"),
+    charLearnEmpty: $("charLearnEmpty"),
+    charShowAllBtn: $("charShowAllBtn"),
+    charLearnCard: $("charLearnCard"),
+    clLevel: $("clLevel"),
+    clCounter: $("clCounter"),
+    clStatusPill: $("clStatusPill"),
+    clHanzi: $("clHanzi"),
+    clPinyin: $("clPinyin"),
+    clTone: $("clTone"),
+    clMeaning: $("clMeaning"),
+    clSpeakCharBtn: $("clSpeakCharBtn"),
+    clExamplesList: $("clExamplesList"),
+    clPrevBtn: $("clPrevBtn"),
+    clSaveAndNextBtn: $("clSaveAndNextBtn"),
+    clToggleSavedBtn: $("clToggleSavedBtn"),
+    clNextBtn: $("clNextBtn"),
 
     // Saved progress tab
     statLearned: $("statLearned"),
@@ -713,8 +739,235 @@
   function refreshAfterProgressChange() {
     renderSentenceStage();
     renderQuickbar();
+    renderCharLearnCard();
     renderSavedCharacters();
     renderCustomBreakdown();
+  }
+
+  // -------------------- Character Learning Mode (One Character at a Time) --------------------
+  function buildCharLearnList(keepCurrentChar = false) {
+    const deck = Array.isArray(window.CHARACTER_DECK) ? window.CHARACTER_DECK : [];
+    const prevItem = keepCurrentChar ? state.clList[state.clIndex] : null;
+
+    let list = deck.filter((item) => {
+      if (state.clLevel !== "all" && item.level !== state.clLevel) return false;
+      if (state.clUnlearnedOnly && isCharLearned(item.char)) return false;
+      return true;
+    });
+
+    state.clList = list;
+    if (prevItem) {
+      const idx = list.findIndex((x) => x.char === prevItem.char);
+      state.clIndex = idx >= 0 ? idx : Math.min(state.clIndex, Math.max(0, list.length - 1));
+    } else {
+      state.clIndex = 0;
+    }
+    state.clPinnedChar = null;
+    renderCharLearnCard();
+  }
+
+  function getCurrentCharLesson() {
+    if (state.clPinnedChar) return state.clPinnedChar;
+    if (!state.clList || state.clList.length === 0) return null;
+    if (state.clIndex >= state.clList.length) state.clIndex = 0;
+    if (state.clIndex < 0) state.clIndex = state.clList.length - 1;
+    return state.clList[state.clIndex];
+  }
+
+  function renderCharLearnCard() {
+    if (!els.charLearnCard) return;
+
+    const item = getCurrentCharLesson();
+    if (!item) {
+      els.charLearnCard.classList.add("hidden");
+      els.charLearnEmpty.classList.remove("hidden");
+      return;
+    }
+
+    els.charLearnEmpty.classList.add("hidden");
+    els.charLearnCard.classList.remove("hidden");
+
+    const saved = state.savedChars[item.char];
+    const learned = Boolean(saved);
+    const pinyin = (saved && saved.pinyin) || item.pinyin || "";
+    const tone = Number((saved && saved.tone) || item.tone || 5);
+    const meaning = (saved && saved.meaning) || item.meaning || "";
+
+    els.clLevel.textContent = item.level || "HSK 1";
+    els.clCounter.textContent = state.clPinnedChar
+      ? "Revisit"
+      : `${state.clIndex + 1} / ${state.clList.length}`;
+    els.clStatusPill.textContent = learned
+      ? saved.mastered
+        ? "★ Mastered"
+        : "✓ Learned"
+      : "New";
+    els.clStatusPill.classList.toggle("learned", learned);
+
+    els.clHanzi.textContent = item.char;
+    els.clHanzi.className = `cl-hanzi tone-${tone}`;
+    els.clPinyin.textContent = pinyin;
+    els.clPinyin.className = `cl-pinyin tone-${tone}`;
+    els.clTone.textContent = TONE_LABELS[tone] || "";
+    els.clMeaning.textContent = meaning;
+
+    // Render 2-3 example sentences using this character
+    els.clExamplesList.innerHTML = "";
+    const examples = item.examples || [];
+    if (examples.length === 0) {
+      els.clExamplesList.innerHTML =
+        '<p style="color: var(--ink-muted); font-size: 13.5px; margin: 4px 0;">No example sentences stored for this custom character yet.</p>';
+    } else {
+      examples.forEach((ex) => {
+        const row = document.createElement("div");
+        row.className = "cl-example-item";
+
+        const body = document.createElement("div");
+        body.className = "cl-example-body";
+
+        const charsWrap = document.createElement("div");
+        charsWrap.className = "cl-example-chars";
+
+        (ex.tokens || []).forEach((tok) => {
+          if (tok.punct) {
+            const p = document.createElement("span");
+            p.className = "cl-mini-punct";
+            p.textContent = tok.punct;
+            charsWrap.appendChild(p);
+            return;
+          }
+          const span = document.createElement("span");
+          span.className = "cl-mini-char";
+          if (tok.c === item.char) span.classList.add("is-target");
+
+          const hz = document.createElement("span");
+          hz.className = `cl-mini-hanzi tone-${tok.t || 5}`;
+          hz.textContent = tok.c;
+
+          const py = document.createElement("span");
+          py.className = `cl-mini-py tone-${tok.t || 5}`;
+          py.textContent = tok.p || "";
+
+          span.appendChild(hz);
+          span.appendChild(py);
+          charsWrap.appendChild(span);
+        });
+
+        const en = document.createElement("div");
+        en.className = "cl-example-en";
+        en.textContent = ex.english || "";
+
+        body.appendChild(charsWrap);
+        body.appendChild(en);
+
+        const playBtn = document.createElement("button");
+        playBtn.type = "button";
+        playBtn.className = "tts-round-btn";
+        playBtn.title = "Listen to sentence";
+        playBtn.setAttribute("aria-label", `Listen to ${ex.zh}`);
+        playBtn.textContent = "🔊";
+        playBtn.addEventListener("click", () => {
+          speakText(ex.zh, { rate: state.rate });
+        });
+
+        row.appendChild(body);
+        row.appendChild(playBtn);
+        els.clExamplesList.appendChild(row);
+      });
+    }
+
+    // Update Save / Next buttons cleanly
+    if (learned) {
+      els.clSaveAndNextBtn.classList.add("hidden");
+      els.clToggleSavedBtn.classList.remove("hidden");
+      els.clToggleSavedBtn.textContent = "✓ Learned (Click to Remove)";
+    } else {
+      els.clSaveAndNextBtn.classList.remove("hidden");
+      els.clToggleSavedBtn.classList.add("hidden");
+    }
+  }
+
+  function stepCharLesson(delta) {
+    stopSpeech();
+    state.clPinnedChar = null;
+    if (!state.clList || state.clList.length === 0) return;
+    state.clIndex = (state.clIndex + delta + state.clList.length) % state.clList.length;
+    renderCharLearnCard();
+  }
+
+  function saveCurrentCharAndNext() {
+    const item = getCurrentCharLesson();
+    if (!item) return;
+    stopSpeech();
+    saveCharToLearned(
+      {
+        char: item.char,
+        pinyin: item.pinyin,
+        tone: item.tone,
+        meaning: item.meaning
+      },
+      true
+    );
+    showToast(`Saved "${item.char}" (${item.pinyin}) as learned!`);
+
+    if (state.clUnlearnedOnly) {
+      // Remove newly learned char from unlearned-only queue and stay at current index
+      buildCharLearnList(false);
+    } else {
+      state.clPinnedChar = null;
+      if (state.clList.length > 0) {
+        state.clIndex = (state.clIndex + 1) % state.clList.length;
+      }
+      refreshAfterProgressChange();
+    }
+  }
+
+  function openCharInLearnMode(ch) {
+    stopSpeech();
+    // Switch to Learn Characters tab
+    const charTabBtn = document.querySelector('.nav-tab[data-tab="characters"]');
+    if (charTabBtn) charTabBtn.click();
+
+    // Ensure Unlearned only is off so the learned character is visible
+    if (state.clUnlearnedOnly) {
+      state.clUnlearnedOnly = false;
+      if (els.charUnlearnedOnly) els.charUnlearnedOnly.checked = false;
+    }
+
+    // Look in current deck first, then full CHARACTER_MAP, then savedChars
+    const fullDeck = Array.isArray(window.CHARACTER_DECK) ? window.CHARACTER_DECK : [];
+    const idxInAll = fullDeck.findIndex((x) => x.char === ch);
+    if (idxInAll >= 0) {
+      state.clLevel = "all";
+      if (els.charHskPills) {
+        els.charHskPills.forEach((p) => p.classList.toggle("active", p.dataset.charLevel === "all"));
+      }
+      state.clList = [...fullDeck];
+      state.clIndex = idxInAll;
+      state.clPinnedChar = null;
+      renderCharLearnCard();
+      return;
+    }
+
+    const fromMap = window.CHARACTER_MAP && window.CHARACTER_MAP[ch];
+    if (fromMap) {
+      state.clPinnedChar = fromMap;
+      renderCharLearnCard();
+      return;
+    }
+
+    const saved = state.savedChars[ch];
+    if (saved) {
+      state.clPinnedChar = {
+        char: saved.char,
+        pinyin: saved.pinyin,
+        tone: saved.tone,
+        meaning: saved.meaning,
+        level: "Custom",
+        examples: []
+      };
+      renderCharLearnCard();
+    }
   }
 
   // -------------------- Practice View Rendering --------------------
@@ -1056,12 +1309,19 @@
         ${exHtml}
         <div class="saved-card-footer">
           <span>Saved ${dateStr}</span>
-          <button type="button" class="remove-char-btn">Remove</button>
+          <div class="saved-footer-actions">
+            <button type="button" class="study-char-btn">Study</button>
+            <button type="button" class="remove-char-btn">Remove</button>
+          </div>
         </div>
       `;
 
       card.querySelector(".tts-round-btn").addEventListener("click", () => {
         speakText(item.char);
+      });
+
+      card.querySelector(".study-char-btn").addEventListener("click", () => {
+        openCharInLearnMode(item.char);
       });
 
       const exEl = card.querySelector(".saved-example");
@@ -1328,6 +1588,7 @@
         els.tabPanels.forEach((p) => {
           p.classList.toggle("active", p.id === `tab-${tab}`);
         });
+        if (tab === "characters") renderCharLearnCard();
         if (tab === "progress") renderSavedCharacters();
         if (tab === "tts") renderCustomBreakdown();
       });
@@ -1474,6 +1735,59 @@
       els.sentenceStage.querySelectorAll(".char-tile.selected").forEach((el) => el.classList.remove("selected"));
     });
 
+    // Character Learning Mode controls
+    if (els.charHskPills) {
+      els.charHskPills.forEach((pill) => {
+        pill.addEventListener("click", () => {
+          state.clLevel = pill.dataset.charLevel || "all";
+          els.charHskPills.forEach((p) =>
+            p.classList.toggle("active", p.dataset.charLevel === state.clLevel)
+          );
+          buildCharLearnList(false);
+        });
+      });
+    }
+    if (els.charUnlearnedOnly) {
+      els.charUnlearnedOnly.addEventListener("change", () => {
+        state.clUnlearnedOnly = els.charUnlearnedOnly.checked;
+        buildCharLearnList(false);
+      });
+    }
+    if (els.charShowAllBtn) {
+      els.charShowAllBtn.addEventListener("click", () => {
+        state.clUnlearnedOnly = false;
+        if (els.charUnlearnedOnly) els.charUnlearnedOnly.checked = false;
+        buildCharLearnList(false);
+      });
+    }
+    if (els.clSpeakCharBtn) {
+      els.clSpeakCharBtn.addEventListener("click", () => {
+        const item = getCurrentCharLesson();
+        if (item) speakText(item.char, { rate: state.rate });
+      });
+    }
+    if (els.clPrevBtn) {
+      els.clPrevBtn.addEventListener("click", () => stepCharLesson(-1));
+    }
+    if (els.clNextBtn) {
+      els.clNextBtn.addEventListener("click", () => stepCharLesson(1));
+    }
+    if (els.clSaveAndNextBtn) {
+      els.clSaveAndNextBtn.addEventListener("click", saveCurrentCharAndNext);
+    }
+    if (els.clToggleSavedBtn) {
+      els.clToggleSavedBtn.addEventListener("click", () => {
+        const item = getCurrentCharLesson();
+        if (!item) return;
+        toggleCharLearned({
+          char: item.char,
+          pinyin: item.pinyin,
+          tone: item.tone,
+          meaning: item.meaning
+        });
+      });
+    }
+
     // Saved progress controls
     els.goToPracticeBtn.addEventListener("click", () => {
       document.querySelector('.nav-tab[data-tab="practice"]').click();
@@ -1561,19 +1875,30 @@
       closeAddCharModal();
     });
 
-    // Keyboard shortcuts (Practice tab)
+    // Keyboard shortcuts (Practice & Learn Characters tabs)
     document.addEventListener("keydown", (e) => {
       const tag = (e.target && e.target.tagName) || "";
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-      if (state.activeTab !== "practice") return;
 
-      if (e.code === "Space") {
-        e.preventDefault();
-        playCurrentSentence();
-      } else if (e.key === "ArrowRight") {
-        loadSentence(state.currentIndex + 1);
-      } else if (e.key === "ArrowLeft") {
-        loadSentence(state.currentIndex - 1);
+      if (state.activeTab === "practice") {
+        if (e.code === "Space") {
+          e.preventDefault();
+          playCurrentSentence();
+        } else if (e.key === "ArrowRight") {
+          loadSentence(state.currentIndex + 1);
+        } else if (e.key === "ArrowLeft") {
+          loadSentence(state.currentIndex - 1);
+        }
+      } else if (state.activeTab === "characters") {
+        if (e.code === "Space") {
+          e.preventDefault();
+          const item = getCurrentCharLesson();
+          if (item) speakText(item.char, { rate: state.rate });
+        } else if (e.key === "ArrowRight") {
+          stepCharLesson(1);
+        } else if (e.key === "ArrowLeft") {
+          stepCharLesson(-1);
+        }
       }
     });
   }
@@ -1596,6 +1921,7 @@
 
     updateProgressMetrics();
     loadSentence(0);
+    buildCharLearnList(false);
     renderSavedCharacters();
     renderCustomBreakdown();
   }
